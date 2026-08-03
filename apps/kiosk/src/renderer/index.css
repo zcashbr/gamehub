@@ -1,0 +1,692 @@
+/* ============================================================
+   ZecQuiz — Estilo do kiosk (tema Zcash: preto + dourado)
+   Pensado para TV touchscreen: alto contraste, tipografia grande,
+   alvos de toque generosos.
+
+   Organização:
+     1. Tokens (variáveis de cor/tema)
+     2. Reset e base
+     3. Layout de telas (app, card, game)
+     4. Tipografia e textos
+     5. Botões
+     6. Inputs e teclado virtual
+     7. Tela pública (Home) e ranking
+     8. Tela de jogo (perguntas, carrossel, timer)
+     9. Admin (dashboard, gerenciar quiz, editor markdown)
+    10. Modais, toggles e utilitários
+    11. Animações e transições
+    12. Acessibilidade (reduce motion)
+   ============================================================ */
+
+/* ---------- 1. Tokens ---------- */
+:root {
+  /* Marca Zcash */
+  --gold: #f4b728;
+  --gold-soft: #f6c964;
+  --gold-deep: #c8920f;
+
+  /* Superfícies (preto absoluto com leve profundidade) */
+  --bg: #050505;
+  --bg-2: #101012;
+  --bg-3: #17171a;
+  --line: rgba(244, 183, 40, 0.18);
+
+  /* Texto */
+  --text: #f5f5f4;
+  --text-dim: #a1a1aa;
+  --on-gold: #0b0b0d;
+
+  /* Cores semânticas (mantidas: comunicam estado) */
+  --ok: #4ade80;
+  --ok-bg: rgba(34, 197, 94, 0.18);
+  --err: #f87171;
+  --err-bg: rgba(239, 68, 68, 0.15);
+  --danger: #fca5a5;
+  --danger-line: rgba(239, 68, 68, 0.45);
+
+  /* Métricas de toque */
+  --radius: 16px;
+  --radius-sm: 12px;
+  --tap: 64px;
+}
+
+/* ---------- 2. Reset e base ---------- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(244, 183, 40, 0.06), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  /* Kiosk: sem seleção acidental por toque, sem rolagem do body. */
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+/* ---------- 3. Layout de telas ---------- */
+.app {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+/* Variante centralizada que cede espaço ao teclado virtual quando ele abre. */
+.app-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  transition: padding-bottom 0.28s ease;
+}
+.app-center.app-with-kb {
+  align-items: flex-start;
+  padding-top: 3vh;
+  padding-bottom: 360px;
+}
+
+.card {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 2.5rem 3rem;
+  width: 100%;
+  max-width: 520px;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+.card-admin {
+  max-width: 460px;
+}
+
+/* Tela de jogo: conteúdo centralizado, rola por dentro se faltar altura. */
+.game {
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2rem clamp(1rem, 4vw, 3rem);
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.game::-webkit-scrollbar { width: 8px; }
+.game::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 4px;
+}
+.game > * {
+  width: 100%;
+  max-width: 900px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.game img, .game svg, .game video { max-width: 100%; height: auto; }
+
+/* ---------- 4. Tipografia ---------- */
+.title { font-size: 3.5rem; margin-bottom: 0.5rem; color: var(--text); }
+.title-sm { font-size: 2rem; margin-bottom: 0.75rem; color: var(--text); }
+.subtitle { font-size: 1.5rem; color: var(--text-dim); margin-bottom: 2rem; }
+.subtitle-sm { font-size: 1.1rem; color: var(--text-dim); margin-bottom: 1.5rem; }
+.hint { color: var(--text-dim); font-size: 0.95rem; }
+.error { color: var(--danger); font-size: 1.2rem; }
+.error-sm { color: var(--danger); font-size: 1rem; margin: 0.5rem 0; }
+.ok-msg { color: var(--ok); font-size: 1.05rem; margin: 0.5rem 0; }
+
+/* Logo (controle Zcash em SVG inline). */
+.zc-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+.zc-logo svg { width: 1em; height: 1em; display: block; }
+.title .zc-logo { width: 1.1em; height: 1.1em; margin-right: 0.15em; }
+
+/* ---------- 5. Botões ---------- */
+.button {
+  font-size: 1.5rem;
+  padding: 1.25rem 2.5rem;
+  min-height: var(--tap);
+  min-width: 280px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+.button:hover:not(:disabled) { transform: translateY(-1px); }
+.button:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+.button:active { background: var(--gold-deep); }
+.button:disabled {
+  background: #3a3a3d;
+  color: #7a7a7e;
+  cursor: not-allowed;
+}
+.button.ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.button.ghost:disabled { color: #7a7a7e; border-color: rgba(148,163,184,0.15); }
+
+/* Botão JOGAR em destaque. */
+.button-play {
+  font-size: 2rem;
+  padding: 1.5rem 3rem;
+  min-height: 80px;
+  margin-bottom: 2rem;
+  background: linear-gradient(135deg, var(--gold-soft), var(--gold));
+  box-shadow: 0 0 32px rgba(244, 183, 40, 0.35);
+}
+.button-play:active { background: linear-gradient(135deg, var(--gold), var(--gold-deep)); }
+.button.button-play:disabled { background: #3a3a3d; box-shadow: none; }
+
+/* Botão Ranking (contorno dourado). */
+.button-rank {
+  background: rgba(244, 183, 40, 0.12);
+  border: 1px solid rgba(244, 183, 40, 0.45);
+  color: var(--gold-soft);
+}
+
+/* Botão de ação destrutiva (reset). */
+.button-danger {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid var(--danger-line);
+  color: var(--danger);
+}
+.button-danger:active { background: rgba(239, 68, 68, 0.28); }
+
+.btn-row { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+/* Link textual (ex.: "carregar exemplo"). */
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--gold);
+  cursor: pointer;
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+.link-strong { font-weight: 700; color: var(--gold); }
+.link-strong:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Botão de ícone (lupa do ranking). */
+.icon-btn {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 1.4rem;
+  line-height: 1;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease;
+}
+.icon-btn:active { background: rgba(148, 163, 184, 0.22); }
+
+/* ---------- 6. Inputs e teclado virtual ---------- */
+.input {
+  display: block;
+  width: 100%;
+  font-size: 1.2rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg-3);
+  color: var(--text);
+}
+.input:focus,
+.input-active {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(244, 183, 40, 0.2);
+}
+.input::placeholder { color: var(--text-dim); }
+.select { width: auto; min-width: 260px; margin-bottom: 0; }
+.input-num { width: 100px; text-align: center; }
+
+/* Teclado virtual (touch), fixo na base. */
+.vk {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(8, 8, 10, 0.98);
+  border-top: 1px solid rgba(244, 183, 40, 0.25);
+  padding: 1rem;
+  z-index: 50;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+  animation: kb-in 0.26s ease both;
+}
+.vk-rows { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.vk-row { display: flex; gap: 0.5rem; justify-content: center; }
+.vk-key {
+  flex: 1;
+  max-width: 80px;
+  min-height: 60px;
+  font-size: 1.4rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #16161a;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.1s, transform 0.1s;
+}
+.vk-key:active { transform: scale(0.94); background: #2a2a2e; }
+.vk-wide { max-width: 120px; }
+.vk-space { max-width: 360px; font-size: 1rem; }
+.vk-active { background: var(--gold); color: var(--on-gold); }
+.vk-ok { background: var(--gold); color: var(--on-gold); font-weight: 700; }
+.vk-ok:active { background: var(--gold-deep); }
+
+/* ---------- 7. Home e ranking ---------- */
+/* Alvo invisível do gesto secreto de admin (canto superior esquerdo). */
+.admin-corner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 80px;
+  height: 80px;
+  z-index: 100;
+}
+
+.rank-title { font-size: 1.6rem; margin-bottom: 1rem; color: var(--text); }
+.rank-list { list-style: none; margin: 0 0 1.5rem; padding: 0; text-align: left; }
+.rank-row {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-3);
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+}
+.rank-pos { font-weight: 700; color: var(--gold); text-align: center; }
+.rank-name { font-weight: 600; }
+.rank-pts { color: var(--gold-soft); font-weight: 700; }
+.rank-time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* Página dedicada do ranking. */
+.app-rank { align-items: flex-start; padding-top: 4vh; }
+.card-rank {
+  width: 100%;
+  max-width: 620px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rank-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.rank-head .title-sm { margin-bottom: 0; }
+.rank-search { margin-bottom: 1rem; }
+.rank-list-scroll {
+  overflow-y: auto;
+  max-height: calc(15 * 3.75rem);
+  margin-bottom: 1rem;
+  padding-right: 0.25rem;
+}
+.rank-list-scroll::-webkit-scrollbar { width: 8px; }
+.rank-list-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 4px; }
+.card-rank .btn-row { margin-top: auto; }
+.app-with-kb .card-rank { max-height: calc(96vh - 340px); }
+.app-with-kb .rank-list-scroll { max-height: none; flex: 1; }
+
+/* ---------- 8. Tela de jogo ---------- */
+.game-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.3rem;
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+}
+.status-summary {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+  font-size: 1.1rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+/* Timer (dourado; muda de cor ao se aproximar/estourar — não elimina). */
+.q-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--gold);
+  transition: color 0.3s;
+}
+.q-timer.timer-warn { color: #fbbf24; }
+.q-timer.timer-over { color: #fb923c; }
+
+/* Painel de status sempre visível (grade/carrossel de perguntas). */
+.status-bare {
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.status-grid,
+.status-grid-center {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+.status-carousel { transition: opacity 0.32s ease; }
+.status-fade-in { opacity: 1; }
+.status-fade-out { opacity: 0; }
+.status-cell {
+  min-width: 56px;
+  min-height: 48px;
+  padding: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: background 0.25s ease, outline-color 0.2s ease;
+}
+.cell-ok { background: var(--ok-bg); }
+.cell-err { background: var(--err-bg); }
+.cell-pending { background: rgba(100, 116, 139, 0.15); }
+.cell-current { outline: 2px solid var(--gold); }
+
+/* Pontinhos de página do carrossel. */
+.status-dots { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.9rem; }
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.3);
+  transition: background 0.3s, transform 0.3s;
+}
+.status-dot.dot-active { background: var(--gold); transform: scale(1.25); }
+
+/* Enunciado. */
+.q-prompt { font-size: 2.5rem; line-height: 1.3; margin-bottom: 2.5rem; text-align: center; }
+
+/* Alternativas (coluna única — o JSX aplica "q-options q-options-single"). */
+.q-options,
+.q-options-single {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-bottom: 2.5rem;
+}
+.q-option {
+  font-size: 1.5rem;
+  padding: 1.75rem 2rem;
+  min-height: 90px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  transition: transform 0.12s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease, background 0.2s ease;
+}
+.q-option:active:not(:disabled) { transform: scale(0.995); }
+.q-selected { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(244, 183, 40, 0.35); }
+.q-locked { cursor: default; opacity: 0.95; }
+
+/* Navegação (Voltar / Confirmar / Próxima / Finalizar). */
+.q-nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+.q-nav .button { min-width: 180px; }
+
+/* Feedback de acerto/erro (se exibido). */
+.q-feedback {
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 700;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1.5rem;
+  animation: fb-in 0.22s ease both;
+}
+.fb-ok { background: var(--ok-bg); color: var(--ok); }
+.fb-err { background: var(--err-bg); color: var(--err); }
+
+/* Resultado final. */
+.result-score { font-size: 5rem; font-weight: 800; color: var(--gold); line-height: 1; margin: 1rem 0 0.25rem; }
+.result-stats { font-size: 1.4rem; line-height: 2; color: #cbd5e1; margin: 1.5rem 0 2rem; }
+.result-rank { color: var(--gold-soft); font-weight: 700; }
+
+/* ---------- 9. Admin: dashboard e gerenciar quiz ---------- */
+.dash { min-height: 100%; padding: 2rem 3rem; }
+.dash-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2.5rem;
+}
+.metric-card {
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  text-align: center;
+}
+.metric-value { font-size: 2.25rem; font-weight: 700; color: var(--gold); margin-bottom: 0.35rem; }
+.metric-label { font-size: 1rem; color: var(--text-dim); }
+
+/* Perguntas mais difíceis. */
+.hard-list { list-style: none; padding: 0; margin: 0; }
+.hard-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-sm);
+  background: rgba(148, 163, 184, 0.08);
+  margin-bottom: 0.6rem;
+  font-size: 1.1rem;
+}
+.hard-prompt { font-weight: 600; }
+.hard-rate { color: #fbbf24; font-weight: 700; }
+.hard-count { color: var(--text-dim); }
+
+/* Configurações (toggle carteira, reset ranking). */
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radius-sm);
+  background: rgba(148, 163, 184, 0.06);
+  margin-bottom: 1rem;
+}
+.setting-danger { border: 1px solid rgba(239, 68, 68, 0.25); margin-top: 0.75rem; }
+.setting-name { font-size: 1.15rem; font-weight: 600; margin-bottom: 0.25rem; }
+.setting-desc { font-size: 0.95rem; color: var(--text-dim); max-width: 520px; }
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  min-width: 150px;
+  transition: background 0.2s;
+}
+.toggle-off { background: rgba(148, 163, 184, 0.2); color: var(--text-dim); }
+.toggle-on { background: var(--gold); color: var(--on-gold); }
+.toggle-knob { width: 28px; height: 28px; border-radius: 50%; background: #f1f5f9; transition: transform 0.2s; }
+.toggle-on .toggle-knob { transform: translateX(4px); }
+
+/* Gerenciar quiz. */
+.quiz-bar { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.guide-banner {
+  background: rgba(244, 183, 40, 0.12);
+  border: 1px solid rgba(244, 183, 40, 0.35);
+  color: #fde68a;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-sm);
+  margin-bottom: 1.5rem;
+  font-size: 1.05rem;
+}
+.guide-banner strong { color: var(--gold); }
+
+.quiz-config {
+  background: rgba(244, 183, 40, 0.05);
+  border-radius: var(--radius-sm);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.quiz-config-info { font-size: 1.05rem; margin-bottom: 0.75rem; }
+.quiz-config-field { display: flex; align-items: center; gap: 0.75rem; font-size: 1rem; flex-wrap: wrap; }
+
+/* Editor Markdown + preview. */
+.editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+.editor-col { display: flex; flex-direction: column; }
+.col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+.col-head-actions { display: inline-flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.numbered-toggle { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.md-editor {
+  width: 100%;
+  min-height: 360px;
+  resize: vertical;
+  font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: #0c0c0e;
+  color: #ececea;
+}
+.md-editor:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(244, 183, 40, 0.2);
+}
+.md-preview {
+  min-height: 360px;
+  max-height: 480px;
+  overflow-y: auto;
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  background: #0c0c0e;
+  border: 1px solid rgba(244, 183, 40, 0.14);
+}
+.pv-q { padding: 0.85rem 1rem; border-radius: 10px; background: rgba(244, 183, 40, 0.05); margin-bottom: 0.75rem; }
+.pv-q.pv-bad { border: 1px solid rgba(252, 165, 165, 0.5); }
+.pv-prompt { font-weight: 700; margin-bottom: 0.5rem; }
+.pv-meta { font-weight: 400; color: var(--text-dim); font-size: 0.85rem; }
+.pv-opt { padding: 0.15rem 0; color: #d4d4d8; }
+.pv-opt.pv-correct { color: var(--ok); font-weight: 600; }
+.pv-issue { color: var(--danger); font-size: 0.85rem; margin-top: 0.4rem; }
+
+/* ---------- 10. Modais e utilitários ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 2rem 2.5rem;
+  min-width: 420px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.modal .title-sm { margin-bottom: 1.25rem; }
+
+/* Card admin do fluxo de criação (input de novo quiz). */
+.card .btn-row { margin-top: 1.25rem; }
+
+/* ---------- 11. Animações e transições ---------- */
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.screen-anim { height: 100%; animation: screen-in 0.3s ease both; }
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.card, .card-anim { animation: card-in 0.32s ease both; }
+
+@keyframes kb-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fb-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 900px) {
+  .editor-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- 12. Acessibilidade (reduce motion) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .screen-anim, .card, .card-anim, .vk, .q-feedback { animation: none; }
+  .app-center, .button, .q-option, .status-cell { transition: none; }
+}

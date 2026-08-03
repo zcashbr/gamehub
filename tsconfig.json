@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/domain" },
+    { "path": "packages/data" },
+    { "path": "packages/services" },
+    { "path": "packages/games/quiz" }
+  ]
+}

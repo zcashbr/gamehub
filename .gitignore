@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Exceção: o ícone do app precisa ser versionado (o empacotamento .exe depende dele)
+!apps/kiosk/build/
+!apps/kiosk/build/**
+
+# Electron packaged output
+apps/kiosk/out/
+apps/kiosk/release/
+
+# Banco de dados local — NUNCA versionar (contém nomes e carteiras de jogadores)
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+dbs/
+packages/data/prisma/dev.db*
+
+# Prisma generated client
+packages/data/generated/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+
+# Test coverage
+coverage/

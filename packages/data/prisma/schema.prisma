@@ -1,0 +1,261 @@
+// GameHub — Schema de dados
+//
+// Banco local SQLite, offline, sem criptografia no app (BitLocker no notebook é
+// a recomendação SecOps de repouso). Prisma Migrate versiona a evolução deste
+// schema.
+//
+// Princípio central herdado do ZecQuiz: DEFINIÇÃO vs. EXECUÇÃO.
+//   - "Quiz" e "Question" são a definição autorada (editável pelo admin).
+//   - "GameRun", "RunQuestion" e "Response" são o registro imutável de uma
+//     partida jogada. Editar uma pergunta NÃO altera partidas já jogadas,
+//     porque a partida guarda um snapshot da pergunta.
+// Isso mantém o ranking histórico correto e auditável.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Administração e configuração
+// ---------------------------------------------------------------------------
+
+/// Operador do portal administrativo. Senha com hash Argon2id (nunca em claro).
+model AdminUser {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+
+  auditEvents AuditEvent[]
+
+  @@map("admin_user")
+}
+
+/// Configurações globais chave-valor controladas pelo admin.
+/// Ex.: "wallet_enabled" = "true", "active_game" = "quiz".
+/// Modelada como KV para permitir novas flags sem migration.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("app_setting")
+}
+
+/// Trilha de auditoria para ações sensíveis (ex.: export de carteiras).
+/// Registra quem fez, o quê e quando. Nunca guarda a carteira em si.
+model AuditEvent {
+  id        String   @id @default(cuid())
+  action    String // ex.: "wallet_export", "login", "questions_import"
+  detail    String? // metadados não sensíveis (ex.: nº de linhas exportadas)
+  createdAt DateTime @default(now())
+
+  actor   AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorId String?
+
+  @@index([action, createdAt])
+  @@map("audit_event")
+}
+
+// ---------------------------------------------------------------------------
+// Definição do Quiz (autoria — editável)
+// ---------------------------------------------------------------------------
+
+/// Definição de um quiz: um conjunto autorado de perguntas.
+model Quiz {
+  id              String   @id @default(cuid())
+  title           String
+  language        String   @default("pt-BR")
+  /// Duração padrão por pergunta, em segundos. Pode ser sobrescrita por pergunta.
+  defaultTimeSec  Int      @default(20)
+  /// Pontos padrão por acerto. Pode ser sobrescrito por pergunta.
+  defaultPoints   Int      @default(100)
+  isActive        Boolean  @default(false)
+  /// Se true, a ordem das perguntas é embaralhada a cada partida.
+  shuffleQuestions Boolean @default(true)
+  /// Se true, a ordem das opções de cada pergunta é embaralhada a cada partida.
+  shuffleOptions   Boolean @default(true)
+  /// Quantas perguntas sortear por partida. 0 = usa todas as perguntas do quiz.
+  /// Permite ter um banco grande (ex.: 100) e jogar um subconjunto (ex.: 30).
+  questionsPerRun  Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  questions Question[]
+  runs      GameRun[]
+
+  @@map("quiz")
+}
+
+/// Uma pergunta pertencente a um quiz. Regras de validação (2–4 opções, exatamente
+/// uma correta) são aplicadas na camada de domínio antes de persistir.
+model Question {
+  id         String   @id @default(cuid())
+  prompt     String
+  /// Ordem de exibição dentro do quiz.
+  position   Int
+  /// Sobrescreve a duração padrão do quiz, se definido.
+  timeSec    Int?
+  /// Sobrescreve os pontos padrão do quiz, se definido.
+  points     Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quizId String
+
+  options QuestionOption[]
+
+  @@unique([quizId, position])
+  @@index([quizId])
+  @@map("question")
+}
+
+/// Uma opção de resposta de uma pergunta. Exatamente uma por pergunta deve ter
+/// isCorrect = true (garantido pela validação de domínio).
+model QuestionOption {
+  id        String  @id @default(cuid())
+  text      String
+  isCorrect Boolean @default(false)
+  /// Ordem de exibição da opção (A, B, C, D).
+  position  Int
+
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId String
+
+  @@unique([questionId, position])
+  @@index([questionId])
+  @@map("question_option")
+}
+
+// ---------------------------------------------------------------------------
+// Execução: partidas (imutável — alimenta o ranking)
+// ---------------------------------------------------------------------------
+
+/// Uma partida jogada por um jogador. NÃO há identidade persistente de jogador:
+/// nome e carteira são digitados a cada partida. Uma linha por partida no ranking.
+model GameRun {
+  id         String        @id @default(cuid())
+  /// Identificador do jogo (ex.: "quiz"). Corresponde ao GameId do core.
+  gameId     String
+  /// Nome digitado pelo jogador no início da partida.
+  playerName String
+  /// Carteira Zcash — OPCIONAL, texto claro, sem validação no app (conferência
+  /// manual na premiação). Nunca exibida na TV; mascarada no admin. Ausente se
+  /// a captura estiver desabilitada ou o jogador não preencher.
+  wallet     String?
+  /// Status da partida: "IN_PROGRESS" | "COMPLETED" | "ABANDONED".
+  /// SQLite não suporta enums; o valor é validado na camada de domínio
+  /// (ver RunStatus em @gamehub/domain).
+  status     String        @default("IN_PROGRESS")
+  startedAt  DateTime      @default(now())
+  finishedAt DateTime?
+  /// Duração total da partida em milissegundos (preenchida ao finalizar).
+  /// Critério de desempate no ranking: menor duração é melhor.
+  durationMs Int?
+
+  quiz   Quiz?   @relation(fields: [quizId], references: [id], onDelete: SetNull)
+  quizId String?
+
+  season   RankingSeason? @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  seasonId String?
+
+  runQuestions RunQuestion[]
+  responses    Response[]
+  score        RunScore?
+
+  @@index([gameId, status])
+  @@index([seasonId])
+  @@map("game_run")
+}
+
+/// Snapshot imutável de uma pergunta no momento em que foi jogada. Preserva o
+/// histórico mesmo que a Question original seja editada ou removida depois.
+model RunQuestion {
+  id            String @id @default(cuid())
+  /// Referência à pergunta de origem (pode ficar órfã se a original for apagada).
+  sourceQuestionId String?
+  prompt        String
+  position      Int
+  timeSec       Int
+  points        Int
+  /// Opções serializadas como JSON no momento do jogo (texto + qual é a correta).
+  optionsJson   String
+
+  run   GameRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  runId String
+
+  responses Response[]
+
+  @@unique([runId, position])
+  @@index([runId])
+  @@map("run_question")
+}
+
+/// Resposta do jogador a uma pergunta da partida. Idempotente por (run, questão):
+/// uma pergunta só pode ser respondida uma vez.
+model Response {
+  id             String   @id @default(cuid())
+  /// Posição da opção escolhida; null se o tempo esgotou sem resposta.
+  chosenPosition Int?
+  isCorrect      Boolean  @default(false)
+  /// Tempo de resposta em ms desde a exibição da pergunta.
+  answerMs       Int?
+  pointsAwarded  Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  run   GameRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  runId String
+
+  runQuestion   RunQuestion @relation(fields: [runQuestionId], references: [id], onDelete: Cascade)
+  runQuestionId String
+
+  @@unique([runId, runQuestionId])
+  @@index([runId])
+  @@map("response")
+}
+
+/// Pontuação agregada de uma partida — a linha que aparece no ranking.
+/// Separada de GameRun para deixar o cálculo de ranking explícito e indexável.
+model RunScore {
+  id         String   @id @default(cuid())
+  points     Int      @default(0)
+  durationMs Int      @default(0)
+  /// Nº de acertos, para exibição.
+  correct    Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  run   GameRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  runId String  @unique
+
+  // Índice que serve à ordenação do ranking: pontos desc, duração asc.
+  @@index([points, durationMs])
+  @@map("run_score")
+}
+
+// ---------------------------------------------------------------------------
+// Ranking / seasons
+// ---------------------------------------------------------------------------
+
+/// Uma "temporada" de ranking. Permite reset não-destrutivo: ao iniciar uma
+/// nova season, o ranking exibido zera, mas o histórico de partidas permanece.
+model RankingSeason {
+  id        String    @id @default(cuid())
+  name      String
+  gameId    String
+  isActive  Boolean   @default(true)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  runs GameRun[]
+
+  @@index([gameId, isActive])
+  @@map("ranking_season")
+}

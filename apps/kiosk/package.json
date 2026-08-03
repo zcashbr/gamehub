@@ -1,0 +1,88 @@
+{
+  "name": "@gamehub/kiosk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GameHub — jogo de quiz kiosk para evento",
+  "author": "GameHub",
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "pack:dir": "electron-vite build && electron-builder --dir",
+    "dist": "electron-vite build && electron-builder"
+  },
+  "dependencies": {
+    "@gamehub/core": "*",
+    "@gamehub/services": "*",
+    "@gamehub/data": "*",
+    "@gamehub/domain": "*",
+    "@prisma/client": "^5.16.0",
+    "argon2": "^0.41.1"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-vite": "^2.3.0",
+    "electron-builder": "^24.13.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.3.0"
+  },
+  "build": {
+    "appId": "com.gamehub.kiosk",
+    "productName": "GameHub",
+    "electronVersion": "43.2.0",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../packages/data/prisma/schema.prisma",
+        "to": "prisma/schema.prisma"
+      },
+      {
+        "from": "../../packages/data/prisma/migrations",
+        "to": "prisma/migrations"
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "asarUnpack": [
+      "**/node_modules/@prisma/**",
+      "**/node_modules/.prisma/**",
+      "**/node_modules/prisma/**",
+      "**/generated/client/**",
+      "**/node_modules/argon2/**",
+      "**/node_modules/@node-rs/**"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "GameHub",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
+  }
+}
