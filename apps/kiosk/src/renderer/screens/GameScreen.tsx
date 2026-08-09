@@ -5,6 +5,11 @@ import { ZcashLogo } from "../components/ZcashLogo.js";
 interface GameScreenProps {
   onExit: () => void;
   onShowRanking: () => void;
+  /**
+   * Quiz a jogar (quando veio da escolha de nível). Se ausente, o main cai no
+   * quiz ATIVO — preservando o comportamento antigo.
+   */
+  quizId?: string | null;
 }
 
 type Phase =
@@ -22,7 +27,7 @@ type Phase =
  *    o acerto/erro é comunicado apenas pelo carrossel (verde ✓ / vermelho ✗).
  *  - result: pontuação, acertos, tempo e posição no ranking.
  */
-export function GameScreen({ onExit, onShowRanking }: GameScreenProps) {
+export function GameScreen({ onExit, onShowRanking, quizId }: GameScreenProps) {
   const api = window.gamehub;
   const [phase, setPhase] = useState<Phase>({ name: "welcome" });
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,7 @@ export function GameScreen({ onExit, onShowRanking }: GameScreenProps) {
   async function start(playerName: string, wallet: string | null) {
     setBusy(true);
     setError(null);
-    const res = await api.game.start({ playerName, wallet });
+    const res = await api.game.start({ playerName, wallet, quizId: quizId ?? null });
     if (res.ok) {
       if (res.data.questions.length === 0) {
         setError("Este quiz não tem perguntas.");

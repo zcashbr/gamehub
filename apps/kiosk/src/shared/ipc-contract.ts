@@ -51,6 +51,23 @@ export const IpcChannels = {
   settingsSetWallet: "admin:settings:setWallet",
   // Configurações públicas (para o jogo saber o que exibir)
   settingsPublic: "settings:public",
+  // Níveis (tela inicial) — leitura pública + gestão admin
+  levelsPublic: "levels:public",
+  adminLevelList: "admin:levels:list",
+  adminLevelCreate: "admin:levels:create",
+  adminLevelUpdate: "admin:levels:update",
+  adminLevelDelete: "admin:levels:delete",
+  adminLevelReorder: "admin:levels:reorder",
+  // Screensaver (protetor de tela em vídeo)
+  screensaverConfigPublic: "screensaver:configPublic", // config + vídeos p/ o player (sem auth)
+  adminScreensaverGet: "admin:screensaver:get",         // config + vídeos (admin)
+  adminScreensaverSetConfig: "admin:screensaver:setConfig",
+  adminScreensaverAddVideo: "admin:screensaver:addVideo",   // abre diálogo de arquivo
+  adminScreensaverRemoveVideo: "admin:screensaver:removeVideo",
+  adminScreensaverReorder: "admin:screensaver:reorder",
+  // Ranking por nível
+  rankingConfigPublic: "ranking:configPublic",      // splitByLevel + níveis (público)
+  adminRankingSetSplit: "admin:ranking:setSplit",   // liga/desliga separação por nível
 } as const;
 
 export type IpcChannel = (typeof IpcChannels)[keyof typeof IpcChannels];
@@ -170,6 +187,11 @@ export interface QuestionInputDto {
 export interface StartRunParams {
   playerName: string;
   wallet?: string | null;
+  /**
+   * Qual quiz jogar (nível escolhido na tela inicial). Se ausente, cai no quiz
+   * ATIVO — preservando o comportamento antigo (retrocompatível).
+   */
+  quizId?: string | null;
 }
 
 /** Uma partida iniciada: id + perguntas para jogar (sem a resposta correta). */
@@ -207,6 +229,8 @@ export interface RunResultDto {
 /** Configurações do app expostas ao admin. */
 export interface AppSettingsDto {
   walletCaptureEnabled: boolean;
+  /** Presente no settingsGet (admin). Opcional no público. */
+  rankingSplitByLevel?: boolean;
 }
 
 
@@ -224,4 +248,104 @@ export interface RankingExportResultDto {
 export interface RankingClearResultDto {
   /** Quantas partidas foram apagadas. */
   deleted: number;
+}
+
+
+/** Um nível para a TELA INICIAL (público). Inclui o quizId para o renderer
+ *  iniciar a partida do quiz certo — não é sensível (id de quiz autorado, sem
+ *  gabarito). */
+export interface PublicLevelDto {
+  id: string;
+  label: string;
+  quizId: string;
+  quizTitle: string;
+}
+
+/** Um nível para o ADMIN (inclui estado e contagem para gestão). */
+export interface AdminLevelDto {
+  id: string;
+  label: string;
+  position: number;
+  isEnabled: boolean;
+  quizId: string;
+  quizTitle: string;
+  /** Nº de perguntas do quiz vinculado (0 = não jogável; não aparece na TV). */
+  questionCount: number;
+}
+
+/** Parâmetros para criar um nível. */
+export interface CreateLevelParams {
+  label: string;
+  quizId: string;
+  isEnabled?: boolean;
+}
+
+/** Parâmetros para atualizar um nível. */
+export interface UpdateLevelParams {
+  label?: string;
+  quizId?: string;
+  isEnabled?: boolean;
+}
+
+
+/** Modo de reprodução do screensaver. */
+export type ScreensaverModeDto = "sequential" | "random";
+
+/** Um vídeo do screensaver para exibição/reprodução. */
+export interface ScreensaverVideoDto {
+  id: string;
+  /** Nome original (rótulo) para o admin. */
+  label: string;
+  position: number;
+  /** URL pronta para o <video src> (protocolo gamehub-video://). */
+  url: string;
+}
+
+/** Configuração do screensaver. */
+export interface ScreensaverConfigDto {
+  enabled: boolean;
+  idleSec: number;
+  mode: ScreensaverModeDto;
+  muted: boolean;
+}
+
+/** Payload público para o player: config + a lista de vídeos (com URLs). */
+export interface ScreensaverPublicDto {
+  config: ScreensaverConfigDto;
+  videos: ScreensaverVideoDto[];
+}
+
+/** Payload do admin: igual ao público (config + vídeos), separado por clareza. */
+export interface ScreensaverAdminDto {
+  config: ScreensaverConfigDto;
+  videos: ScreensaverVideoDto[];
+}
+
+/** Patch de configuração enviado pelo admin. */
+export interface ScreensaverConfigPatch {
+  enabled?: boolean;
+  idleSec?: number;
+  mode?: ScreensaverModeDto;
+  muted?: boolean;
+}
+
+/** Resultado de adicionar um vídeo (pode ter sido cancelado no diálogo). */
+export interface AddVideoResultDto {
+  /** false se o admin cancelou o diálogo de seleção de arquivo. */
+  added: boolean;
+  video?: ScreensaverVideoDto;
+}
+
+
+/** Uma aba de ranking por nível (para a tela pública). */
+export interface RankingLevelTabDto {
+  levelId: string;
+  label: string;
+  quizId: string;
+}
+
+/** Config pública do ranking: se separa por nível e quais são as abas. */
+export interface RankingConfigDto {
+  splitByLevel: boolean;
+  tabs: RankingLevelTabDto[];
 }

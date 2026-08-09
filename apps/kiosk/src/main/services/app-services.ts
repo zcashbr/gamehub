@@ -21,16 +21,44 @@ import {
   AuthService,
   MetricsService,
   SettingsService,
+  LevelService,
+  ScreensaverService,
   PrismaQuizRepository,
+  PrismaLevelRepository,
+  PrismaScreensaverRepository,
   PrismaRunRepository,
   PrismaAdminRepository,
   PrismaMetricsRepository,
   PrismaSettingsRepository,
   Argon2idHasher,
 } from "@gamehub/services";
+import { FsVideoStorage } from "../screensaver-main.js";
 import { app } from "electron";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+
+// Diretório deste módulo compilado (em dev: apps/kiosk/out/main). Usamos para
+// localizar a raiz do monorepo SEM depender de process.cwd(), que o
+// electron-vite dev define como apps/kiosk e quebrava o caminho do banco.
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Sobe a árvore de diretórios a partir de startDir até encontrar a pasta
+ * "packages/data/prisma" (a raiz do monorepo em dev). Se não achar (ex.: layout
+ * inesperado), retorna null e o chamador cai no fallback antigo.
+ */
+function findProjectDataDir(startDir: string): string | null {
+  let dir = startDir;
+  for (let i = 0; i < 8; i++) {
+    const candidate = join(dir, "packages", "data", "prisma");
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) break; // chegou na raiz do disco
+    dir = parent;
+  }
+  return null;
+}
 
 export interface AppServices {
   prisma: PrismaClient;
@@ -39,6 +67,8 @@ export interface AppServices {
   auth: AuthService;
   metrics: MetricsService;
   settings: SettingsService;
+  levels: LevelService;
+  screensaver: ScreensaverService;
 }
 
 let services: AppServices | null = null;
@@ -70,8 +100,14 @@ function toFileUrl(absolutePath: string): string {
 function resolveDatabasePath(): string {
   const isDev = !!process.env["ELECTRON_RENDERER_URL"];
 
+  // Em dev, procura o pacote data subindo a partir deste módulo (robusto ao cwd).
+  // Fallback: process.cwd() (comportamento antigo) se a busca falhar.
+  const devPrismaDir = isDev ? findProjectDataDir(__dirname) : null;
   const dbPath = isDev
-    ? join(process.cwd(), "packages", "data", "prisma", "dev.db")
+    ? join(
+        devPrismaDir ?? join(process.cwd(), "packages", "data", "prisma"),
+        "dev.db",
+      )
     : join(app.getPath("userData"), "gamehub.db");
 
   // Garante o diretório.
@@ -122,8 +158,12 @@ async function ensureSchema(prisma: PrismaClient): Promise<void> {
   // Descobre a pasta de migrations (empacotada em resources/prisma/migrations,
   // ou, em dev, na árvore do projeto).
   const isDev = !!process.env["ELECTRON_RENDERER_URL"];
+  const devPrismaDir = isDev ? findProjectDataDir(__dirname) : null;
   const migrationsDir = isDev
-    ? join(process.cwd(), "packages", "data", "prisma", "migrations")
+    ? join(
+        devPrismaDir ?? join(process.cwd(), "packages", "data", "prisma"),
+        "migrations",
+      )
     : join((process as NodeJS.Process & { resourcesPath: string }).resourcesPath, "prisma", "migrations");
 
   if (!existsSync(migrationsDir)) {
@@ -180,8 +220,18 @@ export function getServices(): AppServices {
   );
   const metrics = new MetricsService(new PrismaMetricsRepository(prisma));
   const settings = new SettingsService(new PrismaSettingsRepository(prisma));
+  // Níveis: dependem também do QuizRepository para validar o quiz vinculado.
+  const quizRepo = new PrismaQuizRepository(prisma);
+  const levels = new LevelService(new PrismaLevelRepository(prisma), quizRepo);
+  // Screensaver: índice de vídeos (Prisma) + configurações (Settings) +
+  // armazenamento de arquivos em disco (FsVideoStorage, no processo main).
+  const screensaver = new ScreensaverService(
+    new PrismaScreensaverRepository(prisma),
+    new PrismaSettingsRepository(prisma),
+    new FsVideoStorage(),
+  );
 
-  services = { prisma, quiz, run, auth, metrics, settings };
+  services = { prisma, quiz, run, auth, metrics, settings, levels, screensaver };
   return services;
 }
 

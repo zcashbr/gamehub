@@ -24,6 +24,38 @@ export type {
 export { InMemoryQuizRepository } from "./quiz/in-memory-quiz-repository.js";
 export { PrismaQuizRepository } from "./quiz/prisma-quiz-repository.js";
 
+// --- Níveis (tela inicial) ---
+export { LevelService } from "./level/level-service.js";
+export type {
+  CreateLevelRequest,
+  UpdateLevelRequest,
+} from "./level/level-service.js";
+export type {
+  LevelRepository,
+  LevelRecord,
+  CreateLevelInput,
+  UpdateLevelInput,
+} from "./level/level-repository.js";
+export { PrismaLevelRepository } from "./level/prisma-level-repository.js";
+export {
+  InMemoryLevelRepository,
+} from "./level/in-memory-level-repository.js";
+export type { QuizInfoProvider } from "./level/in-memory-level-repository.js";
+
+// --- Screensaver (protetor de tela em vídeo) ---
+export { ScreensaverService, ScreensaverKeys } from "./screensaver/screensaver-service.js";
+export type {
+  VideoStorage,
+  ScreensaverMode,
+  ScreensaverConfig,
+} from "./screensaver/screensaver-service.js";
+export type {
+  ScreensaverRepository,
+  ScreensaverVideoRecord,
+  CreateScreensaverVideoInput,
+} from "./screensaver/screensaver-repository.js";
+export { PrismaScreensaverRepository } from "./screensaver/prisma-screensaver-repository.js";
+
 export { AuthService } from "./auth/auth-service.js";
 export type {
   PasswordHasher,

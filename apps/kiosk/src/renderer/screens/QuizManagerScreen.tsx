@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { previewMarkdown } from "./markdown-preview.js";
+import { useError } from "../context/ErrorContext";
 
 interface QuizManagerScreenProps {
   token: string;
@@ -47,13 +48,13 @@ function questionsToMarkdown(questions: AdminQuestionDto[]): string {
  */
 export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
   const api = window.gamehub;
+  const { showError } = useError();
 
   const [quizzes, setQuizzes] = useState<AdminQuizDto[]>([]);
   const [selected, setSelected] = useState<AdminQuizDto | null>(null);
   const [markdown, setMarkdown] = useState(EXAMPLE);
   const [numbered, setNumbered] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Modal de criação de quiz (substitui window.prompt, que não funciona no Electron).
   const [showCreate, setShowCreate] = useState(false);
@@ -73,7 +74,7 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
         (wanted && res.data.find((q) => q.id === wanted)) ||
         (res.data.length > 0 ? res.data[0]! : null);
       setSelected(next);
-    } else setError(res.error.message);
+    } else showError(res.error);
   }
 
   useEffect(() => {
@@ -90,24 +91,22 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
     const title = newQuizTitle.trim();
     if (!title) return;
     setBusy(true);
-    setError(null);
     const res = await api.adminQuiz.create(token, { title });
     if (res.ok) {
       await loadQuizzes(res.data.id);
       setMessage(`Quiz "${res.data.title}" criado.`);
       setShowCreate(false);
       setNewQuizTitle("");
-    } else setError(res.error.message);
+    } else showError(res.error);
     setBusy(false);
   }
 
   async function importMarkdown() {
     if (!selected) {
-      setError("Crie ou selecione um quiz primeiro.");
+      showError({ code: "VALIDATION_ERROR", message: "Crie ou selecione um quiz primeiro." });
       return;
     }
     setBusy(true);
-    setError(null);
     setMessage(null);
     const res = await api.adminQuiz.importMarkdown(token, selected.id, markdown);
     if (res.ok) {
@@ -115,7 +114,7 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
       // Recarrega para atualizar a contagem do banco (questionCount).
       await loadQuizzes(selected.id);
     } else {
-      setError(res.error.message);
+      showError(res.error);
     }
     setBusy(false);
   }
@@ -128,7 +127,6 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
   async function loadQuestionsIntoEditor() {
     if (!selected) return;
     setBusy(true);
-    setError(null);
     setMessage(null);
     const res = await api.adminQuiz.getQuestions(token, selected.id);
     if (res.ok) {
@@ -141,7 +139,7 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
         );
       }
     } else {
-      setError(res.error.message);
+      showError(res.error);
     }
     setBusy(false);
   }
@@ -156,7 +154,6 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
       ? Math.max(0, Math.min(parsed, max))
       : 0;
     setBusy(true);
-    setError(null);
     setMessage(null);
     const res = await api.adminQuiz.updateSettings(token, selected.id, {
       questionsPerRun: value,
@@ -170,7 +167,7 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
       );
       await loadQuizzes(selected.id);
     } else {
-      setError(res.error.message);
+      showError(res.error);
     }
     setBusy(false);
   }
@@ -182,7 +179,7 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
     if (res.ok) {
       setMessage(`Quiz "${selected.title}" ativado.`);
       await loadQuizzes(selected.id);
-    } else setError(res.error.message);
+    } else showError(res.error);
     setBusy(false);
   }
 
@@ -280,7 +277,6 @@ export function QuizManagerScreen({ token, onBack }: QuizManagerScreenProps) {
       </div>
 
       {message && <p className="ok-msg">✅ {message}</p>}
-      {error && <p className="error-sm">⚠️ {error}</p>}
 
       {!selected && (
         <div className="guide-banner">

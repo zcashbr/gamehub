@@ -10,6 +10,7 @@ import type { SettingsRepository } from "./settings-repository.js";
 /** Chaves de configuração conhecidas. */
 export const SettingKeys = {
   walletCaptureEnabled: "wallet_capture_enabled",
+  rankingSplitByLevel: "ranking_split_by_level",
 } as const;
 
 export class SettingsService {
@@ -28,6 +29,23 @@ export class SettingsService {
   async setWalletCaptureEnabled(enabled: boolean): Promise<void> {
     await this.repo.set(
       SettingKeys.walletCaptureEnabled,
+      enabled ? "true" : "false",
+    );
+  }
+
+  /**
+   * Se o ranking deve ser SEPARADO por nível (abas por nível na tela de
+   * ranking). Default: false (mantém o ranking único, comportamento atual).
+   */
+  async isRankingSplitByLevel(): Promise<boolean> {
+    const value = await this.repo.get(SettingKeys.rankingSplitByLevel);
+    if (value === null) return false; // default: ranking único
+    return value === "true";
+  }
+
+  async setRankingSplitByLevel(enabled: boolean): Promise<void> {
+    await this.repo.set(
+      SettingKeys.rankingSplitByLevel,
       enabled ? "true" : "false",
     );
   }

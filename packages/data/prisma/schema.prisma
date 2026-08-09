@@ -90,8 +90,39 @@ model Quiz {
 
   questions Question[]
   runs      GameRun[]
+  level     QuizLevel?
 
   @@map("quiz")
+}
+
+/// Um NÍVEL de dificuldade apresentado na tela inicial (ex.: "Fácil", "Médio",
+/// "Difícil"). Cada nível aponta para exatamente UM quiz existente. Quantidade e
+/// nomes são livres — o admin cria, renomeia, reordena e remove níveis.
+///
+/// Modela apenas a DEFINIÇÃO da escolha na tela inicial; não interfere no
+/// registro de partidas. O GameRun já guarda o quizId jogado, então o ranking
+/// por nível é derivado do quiz vinculado a cada nível.
+model QuizLevel {
+  id        String   @id @default(cuid())
+  /// Rótulo exibido na tela inicial (ex.: "Fácil"). Livre.
+  label     String
+  /// Ordem de exibição dos botões de nível (0, 1, 2...). Menor aparece primeiro.
+  position  Int
+  /// Se false, o nível fica oculto na tela inicial sem ser apagado.
+  isEnabled Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Quiz vinculado a este nível. onDelete: Cascade — se o quiz for apagado, o
+  /// nível some junto (não faz sentido um nível apontar para um quiz inexistente).
+  quiz   Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  /// unique: cada quiz pode ser usado por no máximo um nível, evitando ambiguidade
+  /// no ranking por nível (um quiz = um nível).
+  quizId String @unique
+
+  @@unique([position])
+  @@index([isEnabled, position])
+  @@map("quiz_level")
 }
 
 /// Uma pergunta pertencente a um quiz. Regras de validação (2–4 opções, exatamente
@@ -173,6 +204,7 @@ model GameRun {
 
   @@index([gameId, status])
   @@index([seasonId])
+  @@index([quizId])
   @@map("game_run")
 }
 
@@ -258,4 +290,32 @@ model RankingSeason {
 
   @@index([gameId, isActive])
   @@map("ranking_season")
+}
+
+// ---------------------------------------------------------------------------
+// Screensaver (protetor de tela em vídeo — modo stand-by)
+// ---------------------------------------------------------------------------
+
+/// Um vídeo do protetor de tela. O ARQUIVO em si vive em disco (pasta userData
+/// do app, ex.: .../GameHub/screensaver/); esta tabela guarda apenas o índice
+/// leve: nome do arquivo, rótulo e ordem. Nunca armazenamos o binário no banco.
+///
+/// O admin adiciona vídeos um a um pela tela de administração; o main copia o
+/// arquivo para a pasta e cria uma linha aqui. Remover uma linha remove o
+/// arquivo correspondente do disco.
+model ScreensaverVideo {
+  id        String   @id @default(cuid())
+  /// Nome do arquivo salvo na pasta de vídeos (ex.: "abc123.mp4"). NÃO é o caminho
+  /// completo — o main resolve o caminho a partir da pasta userData, para o índice
+  /// continuar válido mesmo se o app mudar de máquina/pasta.
+  fileName  String
+  /// Nome original do arquivo enviado (ex.: "institucional.mp4"), só para exibição.
+  label     String
+  /// Ordem de reprodução (0, 1, 2...). Menor toca primeiro.
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@unique([position])
+  @@index([position])
+  @@map("screensaver_video")
 }

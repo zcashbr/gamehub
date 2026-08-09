@@ -192,9 +192,10 @@ export class RunService {
     gameId: string,
     seasonId: string | null = null,
     limit = 20,
+    quizId: string | null = null,
   ): Promise<RankingEntry[]> {
     const safeLimit = Math.max(1, Math.min(limit, 100));
-    return this.runs.ranking(gameId, seasonId, safeLimit);
+    return this.runs.ranking(gameId, seasonId, safeLimit, quizId);
   }
 
   /** Exporta todas as partidas finalizadas (para backup antes de limpar). */

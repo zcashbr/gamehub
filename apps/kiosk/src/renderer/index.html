@@ -7,10 +7,15 @@
       Content-Security-Policy restritiva: só permite recursos do próprio app.
       'unsafe-inline' em style é necessário para o CSS-in-JS do dev; em produção
       pode ser endurecido. Nenhuma origem remota é permitida.
+
+      media-src libera o esquema gamehub-video: (protocolo interno que serve os
+      vídeos do protetor de tela a partir do disco). Sem isso, o <video> é
+      bloqueado pela CSP e a tela fica preta. blob: fica liberado por segurança
+      para players que usem MediaSource.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' gamehub-video: blob:;"
     />
     <title>GameHub</title>
   </head>

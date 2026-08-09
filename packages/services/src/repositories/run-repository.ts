@@ -91,6 +91,7 @@ export interface RunRepository {
     gameId: string,
     seasonId: string | null,
     limit: number,
+    quizId?: string | null,
   ): Promise<RankingEntry[]>;
 
   /**

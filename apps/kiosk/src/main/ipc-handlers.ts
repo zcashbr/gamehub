@@ -35,11 +35,31 @@ import {
   type AppSettingsDto,
   type RankingExportResultDto,
   type RankingClearResultDto,
+  type PublicLevelDto,
+  type AdminLevelDto,
+  type CreateLevelParams,
+  type UpdateLevelParams,
+  type ScreensaverPublicDto,
+  type ScreensaverAdminDto,
+  type ScreensaverConfigPatch,
+  type ScreensaverVideoDto,
+  type AddVideoResultDto,
+  type RankingConfigDto,
 } from "../shared/ipc-contract.js";
+import { videoUrl } from "./screensaver-main.js";
+import { logError } from "./error-log.js";
 
-/** Envolve um handler para padronizar sucesso/erro em IpcResult. */
+/**
+ * Envolve um handler para padronizar sucesso/erro em IpcResult.
+ *
+ * `context` (opcional) identifica a origem no log em disco — normalmente o nome
+ * do canal. Erros de domínio são logados como "avisos" (esperados: validação,
+ * não encontrado); erros inesperados são logados como falhas e o renderer só
+ * recebe uma mensagem genérica (nunca vaza stack trace).
+ */
 function handle<T>(
   fn: (...args: unknown[]) => Promise<T>,
+  context = "ipc",
 ): (event: unknown, ...args: unknown[]) => Promise<IpcResult<T>> {
   return async (_event, ...args) => {
     try {
@@ -47,10 +67,13 @@ function handle<T>(
       return { ok: true, data };
     } catch (error) {
       if (error instanceof DomainError) {
+        // Erro esperado (validação/regra de negócio): registra e devolve como está.
+        logError(`${context}:domain`, error);
         return { ok: false, error: { code: error.code, message: error.message } };
       }
-      // Erro inesperado: log no main, mensagem genérica ao renderer.
+      // Erro inesperado: log completo no disco, mensagem genérica ao renderer.
       console.error("[ipc] erro inesperado:", error);
+      logError(`${context}:internal`, error);
       return {
         ok: false,
         error: { code: "INTERNAL", message: "Erro interno inesperado" },
@@ -61,7 +84,7 @@ function handle<T>(
 
 /** Registra todos os handlers IPC. Chamado uma vez no boot do main. */
 export function registerIpcHandlers(): void {
-  const { quiz, run, auth, metrics, settings } = getServices();
+  const { quiz, run, auth, metrics, settings, levels, screensaver } = getServices();
 
   // Diagnóstico simples.
   ipcMain.handle(
@@ -294,6 +317,214 @@ export function registerIpcHandlers(): void {
     ),
   );
 
+  // --- Níveis: leitura pública (tela inicial, sem auth) ---
+
+  ipcMain.handle(
+    IpcChannels.levelsPublic,
+    handle(async (): Promise<PublicLevelDto[]> => {
+      const list = await levels.listPlayableLevels();
+      return list.map((l) => ({
+        id: l.id,
+        label: l.label,
+        quizId: l.quizId,
+        quizTitle: l.quizTitle,
+      }));
+    }),
+  );
+
+  // --- Níveis: gestão admin (TODOS exigem sessão válida) ---
+
+  const toLevelDto = (l: {
+    id: string;
+    label: string;
+    position: number;
+    isEnabled: boolean;
+    quizId: string;
+    quizTitle: string;
+    questionCount: number;
+  }): AdminLevelDto => ({
+    id: l.id,
+    label: l.label,
+    position: l.position,
+    isEnabled: l.isEnabled,
+    quizId: l.quizId,
+    quizTitle: l.quizTitle,
+    questionCount: l.questionCount,
+  });
+
+  ipcMain.handle(
+    IpcChannels.adminLevelList,
+    handle(async (token: unknown): Promise<AdminLevelDto[]> => {
+      requireAuth(token);
+      const list = await levels.listLevels();
+      return list.map(toLevelDto);
+    }),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminLevelCreate,
+    handle(async (token: unknown, params: unknown): Promise<AdminLevelDto> => {
+      requireAuth(token);
+      const p = (params ?? {}) as CreateLevelParams;
+      const created = await levels.createLevel({
+        label: p.label,
+        quizId: p.quizId,
+        isEnabled: p.isEnabled,
+      });
+      return toLevelDto(created);
+    }),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminLevelUpdate,
+    handle(
+      async (
+        token: unknown,
+        levelId: unknown,
+        params: unknown,
+      ): Promise<AdminLevelDto> => {
+        requireAuth(token);
+        const p = (params ?? {}) as UpdateLevelParams;
+        const updated = await levels.updateLevel(String(levelId), {
+          label: p.label,
+          quizId: p.quizId,
+          isEnabled: p.isEnabled,
+        });
+        return toLevelDto(updated);
+      },
+    ),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminLevelDelete,
+    handle(async (token: unknown, levelId: unknown): Promise<null> => {
+      requireAuth(token);
+      await levels.deleteLevel(String(levelId));
+      return null;
+    }),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminLevelReorder,
+    handle(
+      async (token: unknown, orderedIds: unknown): Promise<AdminLevelDto[]> => {
+        requireAuth(token);
+        const ids = Array.isArray(orderedIds) ? orderedIds.map(String) : [];
+        const list = await levels.reorderLevels(ids);
+        return list.map(toLevelDto);
+      },
+    ),
+  );
+
+  // --- Screensaver (protetor de tela em vídeo) ---
+
+  const toVideoDto = (v: {
+    id: string;
+    label: string;
+    position: number;
+    fileName: string;
+  }): ScreensaverVideoDto => ({
+    id: v.id,
+    label: v.label,
+    position: v.position,
+    url: videoUrl(v.fileName),
+  });
+
+  // Público (sem auth): o player precisa da config e da lista de vídeos.
+  ipcMain.handle(
+    IpcChannels.screensaverConfigPublic,
+    handle(async (): Promise<ScreensaverPublicDto> => {
+      const [config, videos] = await Promise.all([
+        screensaver.getConfig(),
+        screensaver.listVideos(),
+      ]);
+      return { config, videos: videos.map(toVideoDto) };
+    }),
+  );
+
+  // Admin: config + vídeos para o painel.
+  ipcMain.handle(
+    IpcChannels.adminScreensaverGet,
+    handle(async (token: unknown): Promise<ScreensaverAdminDto> => {
+      requireAuth(token);
+      const [config, videos] = await Promise.all([
+        screensaver.getConfig(),
+        screensaver.listVideos(),
+      ]);
+      return { config, videos: videos.map(toVideoDto) };
+    }),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminScreensaverSetConfig,
+    handle(async (token: unknown, patch: unknown): Promise<ScreensaverAdminDto> => {
+      requireAuth(token);
+      const p = (patch ?? {}) as ScreensaverConfigPatch;
+      await screensaver.updateConfig({
+        ...(p.enabled !== undefined ? { enabled: p.enabled } : {}),
+        ...(p.idleSec !== undefined ? { idleSec: p.idleSec } : {}),
+        ...(p.mode !== undefined ? { mode: p.mode } : {}),
+        ...(p.muted !== undefined ? { muted: p.muted } : {}),
+      });
+      const [config, videos] = await Promise.all([
+        screensaver.getConfig(),
+        screensaver.listVideos(),
+      ]);
+      return { config, videos: videos.map(toVideoDto) };
+    }),
+  );
+
+  // Adiciona um vídeo: abre o diálogo nativo "Abrir arquivo" (só .mp4), copia
+  // para a pasta e indexa. Usa runWithNativeDialog para não perder o foco do
+  // diálogo no modo kiosk (mesmo cuidado do export de ranking).
+  ipcMain.handle(
+    IpcChannels.adminScreensaverAddVideo,
+    handle(async (token: unknown): Promise<AddVideoResultDto> => {
+      requireAuth(token);
+      const win = getMainWindow();
+      const dialogOpts = {
+        title: "Escolher vídeo do protetor de tela (MP4)",
+        properties: ["openFile" as const],
+        filters: [{ name: "Vídeo MP4", extensions: ["mp4"] }],
+      };
+      const result = await runWithNativeDialog(() =>
+        win
+          ? dialog.showOpenDialog(win, dialogOpts)
+          : dialog.showOpenDialog(dialogOpts),
+      );
+      if (result.canceled || result.filePaths.length === 0) {
+        return { added: false };
+      }
+      const sourcePath = result.filePaths[0]!;
+      const originalName = sourcePath.split(/[\\/]/).pop() ?? "video.mp4";
+      const created = await screensaver.addVideo(sourcePath, originalName);
+      return { added: true, video: toVideoDto(created) };
+    }),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminScreensaverRemoveVideo,
+    handle(async (token: unknown, videoId: unknown): Promise<null> => {
+      requireAuth(token);
+      await screensaver.removeVideo(String(videoId));
+      return null;
+    }),
+  );
+
+  ipcMain.handle(
+    IpcChannels.adminScreensaverReorder,
+    handle(async (token: unknown, orderedIds: unknown): Promise<ScreensaverAdminDto> => {
+      requireAuth(token);
+      const ids = Array.isArray(orderedIds) ? orderedIds.map(String) : [];
+      await screensaver.reorderVideos(ids);
+      const [config, videos] = await Promise.all([
+        screensaver.getConfig(),
+        screensaver.listVideos(),
+      ]);
+      return { config, videos: videos.map(toVideoDto) };
+    }),
+  );
+
   // --- Configurações (admin) ---
 
   ipcMain.handle(
@@ -386,25 +617,37 @@ export function registerIpcHandlers(): void {
     IpcChannels.gameStartRun,
     handle(async (params: unknown): Promise<StartedRunDto> => {
       const p = (params ?? {}) as StartRunParams;
-      const active = await quiz.getActiveQuiz();
-      if (!active) {
+
+      // Resolve QUAL quiz jogar:
+      //  - se o renderer mandou um quizId (nível escolhido), usa esse;
+      //  - senão, cai no quiz ATIVO (comportamento antigo, retrocompatível).
+      let target: { id: string; title: string } | null = null;
+      if (p.quizId) {
+        const chosen = await quiz.getQuiz(String(p.quizId));
+        target = { id: chosen.id, title: chosen.title };
+      } else {
+        const active = await quiz.getActiveQuiz();
+        if (active) target = { id: active.id, title: active.title };
+      }
+      if (!target) {
         throw new DomainError("NO_ACTIVE_QUIZ", "Nenhum quiz ativo no momento");
       }
-      const playable = await quiz.getPlayableQuestions(active.id);
+
+      const playable = await quiz.getPlayableQuestions(target.id);
 
       // Lê a configuração de captura de carteira (admin pode ligar/desligar).
       const walletCaptureEnabled = await settings.isWalletCaptureEnabled();
 
       const { run: created, questions } = await startGameRun(
         p,
-        active.id,
+        target.id,
         playable,
         walletCaptureEnabled,
       );
 
       return {
         runId: created.id,
-        quizTitle: active.title,
+        quizTitle: target.title,
         questions: questions.map((q) => ({
           runQuestionId: q.id,
           position: q.position,
@@ -461,18 +704,52 @@ export function registerIpcHandlers(): void {
     ),
   );
 
-  // Retorna o ranking de um jogo.
+  // Retorna o ranking de um jogo. quizId opcional filtra por nível (o quiz do
+  // nível). Sem quizId, é o ranking geral (todas as partidas do jogo).
   ipcMain.handle(
     IpcChannels.rankingList,
-    handle(async (gameId: unknown): Promise<RankingEntryDto[]> => {
-      const entries = await run.getRanking(String(gameId ?? "quiz"));
-      return entries.map((e) => ({
-        runId: e.runId,
-        playerName: e.playerName,
-        points: e.points,
-        durationMs: e.durationMs,
-        correct: e.correct,
-      }));
+    handle(
+      async (gameId: unknown, quizId: unknown): Promise<RankingEntryDto[]> => {
+        const qid =
+          typeof quizId === "string" && quizId.length > 0 ? quizId : null;
+        const entries = await run.getRanking(
+          String(gameId ?? "quiz"),
+          null,
+          20,
+          qid,
+        );
+        return entries.map((e) => ({
+          runId: e.runId,
+          playerName: e.playerName,
+          points: e.points,
+          durationMs: e.durationMs,
+          correct: e.correct,
+        }));
+      },
+    ),
+  );
+
+  // Config pública do ranking: se separa por nível e as abas (a partir dos
+  // níveis cadastrados). As abas seguem a ordem/rótulos dos níveis.
+  ipcMain.handle(
+    IpcChannels.rankingConfigPublic,
+    handle(async (): Promise<RankingConfigDto> => {
+      const splitByLevel = await settings.isRankingSplitByLevel();
+      const levelList = await levels.listLevels();
+      const tabs = levelList
+        .filter((l) => l.isEnabled)
+        .map((l) => ({ levelId: l.id, label: l.label, quizId: l.quizId }));
+      return { splitByLevel, tabs };
+    }),
+  );
+
+  // Admin: liga/desliga a separação do ranking por nível.
+  ipcMain.handle(
+    IpcChannels.adminRankingSetSplit,
+    handle(async (token: unknown, enabled: unknown): Promise<null> => {
+      requireAuth(token);
+      await settings.setRankingSplitByLevel(Boolean(enabled));
+      return null;
     }),
   );
 

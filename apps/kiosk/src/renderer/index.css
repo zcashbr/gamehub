@@ -690,3 +690,353 @@ body {
   .screen-anim, .card, .card-anim, .vk, .q-feedback { animation: none; }
   .app-center, .button, .q-option, .status-cell { transition: none; }
 }
+
+/* ==========================================================================
+   ETAPA 2 — Níveis (tela inicial + painel admin)
+   Cole este bloco NO FIM do arquivo:
+   apps/kiosk/src/renderer/index.css
+   ========================================================================== */
+
+/* ---------- Tela inicial: lista de botões de nível ---------- */
+
+.level-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  margin-bottom: 2rem;
+}
+
+/* Botão de nível: grande, dourado, alvo de toque generoso para a TV. */
+.button-level {
+  font-size: 1.8rem;
+  padding: 1.4rem 2rem;
+  min-height: 80px;
+  width: 100%;
+  background: linear-gradient(135deg, var(--gold-soft), var(--gold));
+  color: var(--on-gold);
+  box-shadow: 0 0 24px rgba(244, 183, 40, 0.28);
+}
+.button-level:active {
+  background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+}
+
+/* ---------- Painel admin de níveis ---------- */
+
+.level-admin-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0 0 1.25rem 0;
+  padding: 0;
+}
+
+.level-admin-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
+  flex-wrap: wrap;
+}
+
+.level-admin-order {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* Botões pequenos (subir/descer, remover) para caber na linha. */
+.button.tiny {
+  min-height: 32px;
+  min-width: 36px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.9rem;
+  border-radius: 8px;
+}
+
+.level-admin-label {
+  flex: 0 0 180px;
+  max-width: 180px;
+}
+
+.level-admin-quiz {
+  flex: 1 1 200px;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+}
+
+.level-admin-warn {
+  color: var(--danger);
+}
+
+/* Toggle menor para as linhas de nível. */
+.toggle.small {
+  min-width: 110px;
+  padding: 0.35rem 0.9rem 0.35rem 0.35rem;
+  font-size: 0.9rem;
+}
+.toggle.small .toggle-knob {
+  width: 22px;
+  height: 22px;
+}
+
+.level-admin-create {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+.level-admin-create .input {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.dash {
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 3rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.dash::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* ==========================================================================
+   ETAPA 3 — Screensaver (protetor de tela) + painel admin
+   Cole este bloco NO FIM do arquivo:
+   apps/kiosk/src/renderer/index.css
+   ========================================================================== */
+
+/* ---------- Overlay do screensaver ---------- */
+
+.screensaver {
+  position: fixed;
+  inset: 0;
+  z-index: 9999; /* acima de tudo */
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: none; /* esconde o cursor no modo stand-by */
+  overflow: hidden;
+}
+
+/*
+  Moldura 9×16 (retrato) centralizada. A altura manda: ocupa toda a altura da
+  tela e a largura é 9/16 dela. Em telas retrato, o cálculo se ajusta sozinho
+  porque usamos min() para não ultrapassar a largura disponível.
+*/
+.screensaver-frame {
+  position: relative;
+  height: 100vh;
+  width: min(100vw, calc(100vh * 9 / 16));
+  background: #000;
+  overflow: hidden;
+}
+
+/* O vídeo preenche a moldura sem distorcer (corta o excesso). */
+.screensaver-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Dica discreta de saída, no rodapé. */
+.screensaver-hint {
+  position: absolute;
+  bottom: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  padding: 0.5rem 1.25rem;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 999px;
+  pointer-events: none; /* não interfere no detector de toque */
+  animation: ss-hint-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes ss-hint-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.9; }
+}
+
+/* ---------- Painel admin do screensaver ---------- */
+
+.ss-idle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ss-idle-input {
+  width: 110px;
+  text-align: right;
+}
+
+/* ==========================================================================
+   ETAPA 4 — Modal de erro do admin
+   Cole este bloco NO FIM do arquivo:
+   apps/kiosk/src/renderer/index.css
+   ========================================================================== */
+
+.error-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000; /* acima de tudo, inclusive do screensaver (9999) */
+  padding: 1.5rem;
+  animation: err-fade 0.15s ease both;
+}
+
+@keyframes err-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.error-modal {
+  position: relative;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 2rem 2.25rem 1.75rem;
+  width: min(560px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: err-pop 0.18s ease both;
+}
+
+@keyframes err-pop {
+  from { transform: translateY(8px) scale(0.98); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.error-modal-close {
+  position: absolute;
+  top: 0.85rem;
+  right: 1rem;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  font-size: 1.25rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+}
+.error-modal-close:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.error-modal-icon {
+  font-size: 2.5rem;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.error-modal-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.4rem;
+  color: var(--text);
+}
+
+.error-modal-message {
+  margin: 0 0 1.25rem;
+  color: var(--text-dim);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.error-modal-tech-toggle {
+  background: transparent;
+  border: none;
+  color: var(--gold);
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+}
+.error-modal-tech-toggle:hover {
+  background: rgba(244, 183, 40, 0.1);
+}
+
+.error-modal-tech {
+  text-align: left;
+  background: var(--bg-3, #1a1a1d);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+.error-modal-ok {
+  margin-top: 1.5rem;
+  min-width: 160px;
+}
+
+/* ==========================================================================
+   ETAPA 5 — Abas do ranking por nível
+   Cole este bloco NO FIM do arquivo:
+   apps/kiosk/src/renderer/index.css
+   ========================================================================== */
+
+.rank-tabs {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0 0 1rem;
+}
+
+.rank-tab {
+  background: var(--bg-3, #1a1a1d);
+  color: var(--text-dim);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.5rem 1.25rem;
+  font-size: 1rem;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+  min-height: 44px; /* alvo de toque confortável na TV */
+}
+
+.rank-tab:hover {
+  color: var(--text);
+  border-color: var(--gold-soft, var(--gold));
+}
+
+.rank-tab-active {
+  background: linear-gradient(135deg, var(--gold-soft, var(--gold)), var(--gold));
+  color: var(--on-gold);
+  border-color: var(--gold);
+  font-weight: 600;
+}

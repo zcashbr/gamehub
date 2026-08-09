@@ -169,6 +169,7 @@ export class PrismaRunRepository implements RunRepository {
     gameId: string,
     seasonId: string | null,
     limit: number,
+    quizId?: string | null,
   ): Promise<RankingEntry[]> {
     // Junta score + run e ordena por pontos desc, duração asc, runId asc.
     // O runId como último critério garante desempate estável e determinístico.
@@ -177,6 +178,7 @@ export class PrismaRunRepository implements RunRepository {
         run: {
           gameId,
           ...(seasonId !== null ? { seasonId } : {}),
+          ...(quizId != null ? { quizId } : {}),
           status: "COMPLETED",
         },
       },

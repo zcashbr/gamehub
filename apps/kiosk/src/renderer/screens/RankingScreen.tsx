@@ -3,6 +3,12 @@ import { VirtualKeyboard } from "../components/VirtualKeyboard.js";
 
 interface RankingScreenProps {
   onBack: () => void;
+  /**
+   * Quando o ranking é separado por nível, abre já na aba do quiz informado
+   * (o nível que o jogador acabou de jogar). Se ausente ou não bater com
+   * nenhuma aba, abre na primeira aba.
+   */
+  initialQuizId?: string | null;
 }
 
 /**
@@ -19,10 +25,15 @@ function formatMs(durationMs: number): string {
  * e botões Atualizar / Voltar. O tempo é exibido com milissegundos, pois é o
  * critério de desempate.
  */
-export function RankingScreen({ onBack }: RankingScreenProps) {
+export function RankingScreen({ onBack, initialQuizId }: RankingScreenProps) {
   const api = window.gamehub;
   const [ranking, setRanking] = useState<RankingEntryDto[]>([]);
   const [loading, setLoading] = useState(true);
+  // Abas por nível (vazio = ranking único). activeQuizId = aba selecionada.
+  const [tabs, setTabs] = useState<RankingLevelTabDto[]>([]);
+  const [activeQuizId, setActiveQuizId] = useState<string | null>(
+    initialQuizId ?? null,
+  );
   // Busca: escondida por padrão; a lupa revela o campo.
   const [searchOpen, setSearchOpen] = useState(false);
   // Teclado virtual: aberto junto com a busca; OK fecha o teclado mas mantém o
@@ -30,17 +41,40 @@ export function RankingScreen({ onBack }: RankingScreenProps) {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  async function refresh() {
+  async function refresh(quizId: string | null) {
     setLoading(true);
-    const res = await api.getRanking("quiz");
+    const res = await api.getRanking("quiz", quizId);
     if (res.ok) setRanking(res.data);
     setLoading(false);
   }
 
+  // Ao montar: carrega a config do ranking (separação por nível + abas) e
+  // decide a aba inicial. Depois busca o ranking dessa aba.
   useEffect(() => {
-    void refresh();
+    void (async () => {
+      const cfg = await api.getRankingConfig();
+      let firstQuiz: string | null = null;
+      if (cfg.ok && cfg.data.splitByLevel && cfg.data.tabs.length > 0) {
+        setTabs(cfg.data.tabs);
+        // aba inicial: a do quiz jogado, se existir; senão a primeira.
+        const match = cfg.data.tabs.find((t) => t.quizId === initialQuizId);
+        firstQuiz = match ? match.quizId : cfg.data.tabs[0].quizId;
+        setActiveQuizId(firstQuiz);
+      } else {
+        setTabs([]);
+        setActiveQuizId(null);
+      }
+      await refresh(firstQuiz);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Troca de aba: atualiza o quiz ativo e recarrega.
+  function selectTab(quizId: string) {
+    setActiveQuizId(quizId);
+    setQuery("");
+    void refresh(quizId);
+  }
 
   // Filtra por nome (mantém a posição ORIGINAL no ranking, mesmo filtrado).
   const filtered = useMemo(() => {
@@ -80,6 +114,22 @@ export function RankingScreen({ onBack }: RankingScreenProps) {
           </button>
         </div>
 
+        {tabs.length > 0 && (
+          <div className="rank-tabs" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.levelId}
+                role="tab"
+                aria-selected={t.quizId === activeQuizId}
+                className={`rank-tab ${t.quizId === activeQuizId ? "rank-tab-active" : ""}`}
+                onClick={() => selectTab(t.quizId)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Campo de busca: escondido por padrão, revelado pela lupa.
             readOnly porque a digitação vem do teclado virtual (touch).
             Tocar no campo reabre o teclado se ele foi fechado com OK. */}
@@ -116,7 +166,7 @@ export function RankingScreen({ onBack }: RankingScreenProps) {
           <button className="button ghost" onClick={onBack}>
             ← Voltar
           </button>
-          <button className="button" onClick={() => void refresh()}>
+          <button className="button" onClick={() => void refresh(activeQuizId)}>
             Atualizar
           </button>
         </div>

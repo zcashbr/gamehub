@@ -27,6 +27,15 @@ import {
   type AppSettingsDto,
   type RankingExportResultDto,
   type RankingClearResultDto,
+  type PublicLevelDto,
+  type AdminLevelDto,
+  type CreateLevelParams,
+  type UpdateLevelParams,
+  type ScreensaverPublicDto,
+  type ScreensaverAdminDto,
+  type ScreensaverConfigPatch,
+  type AddVideoResultDto,
+  type RankingConfigDto,
 } from "../shared/ipc-contract.js";
 
 const api = {
@@ -56,8 +65,16 @@ const api = {
   },
 
   /** Ranking de um jogo. */
-  getRanking(gameId: string): Promise<IpcResult<RankingEntryDto[]>> {
-    return ipcRenderer.invoke(IpcChannels.rankingList, gameId);
+  getRanking(
+    gameId: string,
+    quizId?: string | null,
+  ): Promise<IpcResult<RankingEntryDto[]>> {
+    return ipcRenderer.invoke(IpcChannels.rankingList, gameId, quizId ?? null);
+  },
+
+  /** Config pública do ranking (separação por nível + abas). */
+  getRankingConfig(): Promise<IpcResult<RankingConfigDto>> {
+    return ipcRenderer.invoke(IpcChannels.rankingConfigPublic);
   },
 
   /** Admin: exporta o ranking em CSV (diálogo "Salvar como") e reseta. */
@@ -73,6 +90,16 @@ const api = {
   /** Configuração pública (o jogo usa para saber se mostra o campo carteira). */
   getPublicSettings(): Promise<IpcResult<AppSettingsDto>> {
     return ipcRenderer.invoke(IpcChannels.settingsPublic);
+  },
+
+  /** Níveis jogáveis para a tela inicial (público, sem auth). */
+  getPublicLevels(): Promise<IpcResult<PublicLevelDto[]>> {
+    return ipcRenderer.invoke(IpcChannels.levelsPublic);
+  },
+
+  /** Config + vídeos do screensaver (público, para o player). */
+  getScreensaverPublic(): Promise<IpcResult<ScreensaverPublicDto>> {
+    return ipcRenderer.invoke(IpcChannels.screensaverConfigPublic);
   },
 
   // --- Gameplay (público) ---
@@ -191,6 +218,95 @@ const api = {
         token,
         quizId,
         settings,
+      );
+    },
+  },
+
+  // --- Admin: gestão de níveis (exige token) ---
+  adminLevels: {
+    list(token: string): Promise<IpcResult<AdminLevelDto[]>> {
+      return ipcRenderer.invoke(IpcChannels.adminLevelList, token);
+    },
+    create(
+      token: string,
+      params: CreateLevelParams,
+    ): Promise<IpcResult<AdminLevelDto>> {
+      return ipcRenderer.invoke(IpcChannels.adminLevelCreate, token, params);
+    },
+    update(
+      token: string,
+      levelId: string,
+      params: UpdateLevelParams,
+    ): Promise<IpcResult<AdminLevelDto>> {
+      return ipcRenderer.invoke(
+        IpcChannels.adminLevelUpdate,
+        token,
+        levelId,
+        params,
+      );
+    },
+    remove(token: string, levelId: string): Promise<IpcResult<null>> {
+      return ipcRenderer.invoke(IpcChannels.adminLevelDelete, token, levelId);
+    },
+    reorder(
+      token: string,
+      orderedIds: string[],
+    ): Promise<IpcResult<AdminLevelDto[]>> {
+      return ipcRenderer.invoke(
+        IpcChannels.adminLevelReorder,
+        token,
+        orderedIds,
+      );
+    },
+  },
+
+  // --- Admin: screensaver (exige token) ---
+  adminScreensaver: {
+    get(token: string): Promise<IpcResult<ScreensaverAdminDto>> {
+      return ipcRenderer.invoke(IpcChannels.adminScreensaverGet, token);
+    },
+    setConfig(
+      token: string,
+      patch: ScreensaverConfigPatch,
+    ): Promise<IpcResult<ScreensaverAdminDto>> {
+      return ipcRenderer.invoke(
+        IpcChannels.adminScreensaverSetConfig,
+        token,
+        patch,
+      );
+    },
+    addVideo(token: string): Promise<IpcResult<AddVideoResultDto>> {
+      return ipcRenderer.invoke(IpcChannels.adminScreensaverAddVideo, token);
+    },
+    removeVideo(token: string, videoId: string): Promise<IpcResult<null>> {
+      return ipcRenderer.invoke(
+        IpcChannels.adminScreensaverRemoveVideo,
+        token,
+        videoId,
+      );
+    },
+    reorder(
+      token: string,
+      orderedIds: string[],
+    ): Promise<IpcResult<ScreensaverAdminDto>> {
+      return ipcRenderer.invoke(
+        IpcChannels.adminScreensaverReorder,
+        token,
+        orderedIds,
+      );
+    },
+  },
+
+  // --- Admin: ranking (exige token) ---
+  adminRanking: {
+    setSplitByLevel(
+      token: string,
+      enabled: boolean,
+    ): Promise<IpcResult<null>> {
+      return ipcRenderer.invoke(
+        IpcChannels.adminRankingSetSplit,
+        token,
+        enabled,
       );
     },
   },

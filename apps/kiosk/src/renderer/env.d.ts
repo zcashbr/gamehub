@@ -44,7 +44,7 @@ interface QuestionInputDto {
   options: { text: string; isCorrect: boolean }[];
 }
 
-interface StartRunParams { playerName: string; wallet?: string | null }
+interface StartRunParams { playerName: string; wallet?: string | null; quizId?: string | null }
 interface StartedRunDto {
   runId: string; quizTitle: string;
   questions: {
@@ -60,7 +60,26 @@ interface RunResultDto {
   points: number; correct: number; total: number; durationMs: number; rankPosition: number | null;
 }
 
-interface AppSettingsDto { walletCaptureEnabled: boolean }
+interface AppSettingsDto { walletCaptureEnabled: boolean; rankingSplitByLevel?: boolean }
+
+interface PublicLevelDto { id: string; label: string; quizId: string; quizTitle: string }
+interface AdminLevelDto {
+  id: string; label: string; position: number; isEnabled: boolean;
+  quizId: string; quizTitle: string; questionCount: number;
+}
+interface CreateLevelParams { label: string; quizId: string; isEnabled?: boolean }
+interface UpdateLevelParams { label?: string; quizId?: string; isEnabled?: boolean }
+
+type ScreensaverModeDto = "sequential" | "random";
+interface ScreensaverVideoDto { id: string; label: string; position: number; url: string }
+interface ScreensaverConfigDto { enabled: boolean; idleSec: number; mode: ScreensaverModeDto; muted: boolean }
+interface ScreensaverPublicDto { config: ScreensaverConfigDto; videos: ScreensaverVideoDto[] }
+interface ScreensaverAdminDto { config: ScreensaverConfigDto; videos: ScreensaverVideoDto[] }
+interface ScreensaverConfigPatch { enabled?: boolean; idleSec?: number; mode?: ScreensaverModeDto; muted?: boolean }
+interface AddVideoResultDto { added: boolean; video?: ScreensaverVideoDto }
+
+interface RankingLevelTabDto { levelId: string; label: string; quizId: string }
+interface RankingConfigDto { splitByLevel: boolean; tabs: RankingLevelTabDto[] }
 
 interface GamehubApi {
   versions: { electron: string; chrome: string; node: string };
@@ -68,8 +87,11 @@ interface GamehubApi {
   ping(): Promise<IpcResult<string>>;
   getActiveQuiz(): Promise<IpcResult<QuizSummaryDto | null>>;
   getPlayableQuestions(quizId: string): Promise<IpcResult<PlayableQuestionDto[]>>;
-  getRanking(gameId: string): Promise<IpcResult<RankingEntryDto[]>>;
+  getRanking(gameId: string, quizId?: string | null): Promise<IpcResult<RankingEntryDto[]>>;
+  getRankingConfig(): Promise<IpcResult<RankingConfigDto>>;
   getPublicSettings(): Promise<IpcResult<AppSettingsDto>>;
+  getPublicLevels(): Promise<IpcResult<PublicLevelDto[]>>;
+  getScreensaverPublic(): Promise<IpcResult<ScreensaverPublicDto>>;
   game: {
     start(params: StartRunParams): Promise<IpcResult<StartedRunDto>>;
     submitAnswer(params: SubmitAnswerParams): Promise<IpcResult<{ recorded: boolean; isCorrect: boolean }>>;
@@ -91,6 +113,23 @@ interface GamehubApi {
     activate(token: string, quizId: string): Promise<IpcResult<null>>;
     remove(token: string, quizId: string): Promise<IpcResult<null>>;
     updateSettings(token: string, quizId: string, settings: { shuffleQuestions?: boolean; shuffleOptions?: boolean; questionsPerRun?: number }): Promise<IpcResult<AdminQuizDto>>;
+  };
+  adminLevels: {
+    list(token: string): Promise<IpcResult<AdminLevelDto[]>>;
+    create(token: string, params: CreateLevelParams): Promise<IpcResult<AdminLevelDto>>;
+    update(token: string, levelId: string, params: UpdateLevelParams): Promise<IpcResult<AdminLevelDto>>;
+    remove(token: string, levelId: string): Promise<IpcResult<null>>;
+    reorder(token: string, orderedIds: string[]): Promise<IpcResult<AdminLevelDto[]>>;
+  };
+  adminRanking: {
+    setSplitByLevel(token: string, enabled: boolean): Promise<IpcResult<null>>;
+  };
+  adminScreensaver: {
+    get(token: string): Promise<IpcResult<ScreensaverAdminDto>>;
+    setConfig(token: string, patch: ScreensaverConfigPatch): Promise<IpcResult<ScreensaverAdminDto>>;
+    addVideo(token: string): Promise<IpcResult<AddVideoResultDto>>;
+    removeVideo(token: string, videoId: string): Promise<IpcResult<null>>;
+    reorder(token: string, orderedIds: string[]): Promise<IpcResult<ScreensaverAdminDto>>;
   };
   settings: {
     get(token: string): Promise<IpcResult<AppSettingsDto>>;

@@ -4,6 +4,14 @@ import { fileURLToPath } from "node:url";
 import { registerIpcHandlers } from "./ipc-handlers.js";
 import { initializeDatabase } from "./services/app-services.js";
 import { setKioskWindow, isDialogOpen } from "./kiosk-window.js";
+import {
+  registerScreensaverSchemesAsPrivileged,
+  registerScreensaverProtocol,
+} from "./screensaver-main.js";
+
+// Registra o esquema gamehub-video:// como privilegiado ANTES de o app ficar
+// pronto (exigência do Electron: schemes privilegiados são declarados cedo).
+registerScreensaverSchemesAsPrivileged();
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -171,6 +179,8 @@ app.whenReady().then(async () => {
   } catch (error) {
     console.error("[main] falha ao inicializar o banco:", error);
   }
+  // Registra o handler do protocolo de vídeo do screensaver (depois de ready).
+  registerScreensaverProtocol();
   // Registra os canais IPC (main <-> renderer) antes de abrir a janela.
   registerIpcHandlers();
   createWindow();

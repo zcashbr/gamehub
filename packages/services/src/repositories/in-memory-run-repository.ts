@@ -139,6 +139,7 @@ export class InMemoryRunRepository implements RunRepository {
     gameId: string,
     seasonId: string | null,
     limit: number,
+    quizId?: string | null,
   ): Promise<RankingEntry[]> {
     const entries: RankingEntry[] = [];
     for (const [runId, score] of this.scoresByRun) {
@@ -146,6 +147,8 @@ export class InMemoryRunRepository implements RunRepository {
       if (!run) continue;
       if (run.gameId !== gameId) continue;
       if (seasonId !== null && run.seasonId !== seasonId) continue;
+      // Filtro por nível: quando quizId é fornecido, só partidas daquele quiz.
+      if (quizId != null && run.quizId !== quizId) continue;
       entries.push({
         runId,
         playerName: run.playerName,
