@@ -192,5 +192,4 @@ gamehub/
 
 ## Licença
 
-Uso interno / não licenciado publicamente (`UNLICENSED`). Consulte os mantenedores
-do repositório antes de reutilizar.
+[MIT](LICENSE). Feito pela [Zcash Brasil](https://github.com/zcashbr).
