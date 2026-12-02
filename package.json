@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Plataforma modular de jogos para eventos — kiosk offline Windows/Electron",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "workspaces": [
     "packages/core",
     "packages/domain",
